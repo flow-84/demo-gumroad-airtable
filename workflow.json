@@ -8,7 +8,7 @@
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
       "position": [
-        220,
+        0,
         300
       ],
       "parameters": {
@@ -25,7 +25,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        440,
+        220,
         300
       ],
       "parameters": {
@@ -54,7 +54,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        660,
+        440,
         300
       ],
       "parameters": {
@@ -67,7 +67,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        880,
+        660,
         300
       ],
       "parameters": {
@@ -101,8 +101,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1100,
-        300
+        900,
+        200
       ],
       "parameters": {
         "method": "PATCH",
@@ -133,8 +133,8 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.4,
       "position": [
-        1320,
-        300
+        1140,
+        100
       ],
       "parameters": {
         "respondWith": "json",
@@ -150,8 +150,8 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.4,
       "position": [
-        1540,
-        300
+        1140,
+        280
       ],
       "parameters": {
         "respondWith": "json",
@@ -167,8 +167,8 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.4,
       "position": [
-        1760,
-        300
+        900,
+        460
       ],
       "parameters": {
         "respondWith": "json",
@@ -176,6 +176,54 @@
         "options": {
           "responseCode": 400
         }
+      }
+    },
+    {
+      "id": "n9",
+      "name": "Note: overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -560,
+        20
+      ],
+      "parameters": {
+        "width": 500,
+        "height": 560,
+        "color": 1,
+        "content": "## Save every Gumroad sale in Airtable exactly once\n\n### How it works\nGumroad calls the webhook for each sale or refund. The workflow checks the data, then creates or updates one row per Sale ID. Short Airtable outages are retried. If saving still fails, the answer is 502, so a failure is never shown as success.\n\n### Setup\n1. Create an Airtable table `Sales`: Sale ID, Email, Product ID, Product, Currency (text), Amount (number), Sold At (date with time), Refunded (checkbox)\n2. Create a Header Auth credential: name `Authorization`, value `Bearer <Airtable token>`\n3. Fill in **Settings** and change the webhook path to a long random string\n4. Activate and paste the production URL into Gumroad's Ping setting\n\n### Limits\nAmounts are divided by 100, so currencies without cents need a change in **Validate**. Past sales are not imported."
+      }
+    },
+    {
+      "id": "n10",
+      "name": "Note: check",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        180,
+        20
+      ],
+      "parameters": {
+        "width": 620,
+        "height": 250,
+        "color": 7,
+        "content": "## 1. Check first\nPut your seller ID and Airtable URL in **Settings**. Unknown sellers, missing fields and bad prices are rejected before anything is saved."
+      }
+    },
+    {
+      "id": "n11",
+      "name": "Note: save",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        840,
+        -100
+      ],
+      "parameters": {
+        "width": 520,
+        "height": 180,
+        "color": 7,
+        "content": "## 2. Save once, report honestly\nThe Sale ID is the key, so repeated calls never create duplicates. Three attempts, then 502."
       }
     }
   ],
