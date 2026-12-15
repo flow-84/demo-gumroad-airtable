@@ -1,0 +1,257 @@
+{
+  "id": "gumroadAirtable1",
+  "name": "Gumroad sales to Airtable",
+  "nodes": [
+    {
+      "id": "n1",
+      "name": "Gumroad Ping",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "gumroad-sale-CHANGE-ME",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "gumroad-sale"
+    },
+    {
+      "id": "n2",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "sellerId",
+              "name": "sellerId",
+              "value": "YOUR_GUMROAD_SELLER_ID",
+              "type": "string"
+            },
+            {
+              "id": "airtableUrl",
+              "name": "airtableUrl",
+              "value": "https://api.airtable.com/v0/YOUR_BASE_ID/Sales",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "n3",
+      "name": "Validate",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        300
+      ],
+      "parameters": {
+        "jsCode": "const cfg = $('Settings').first().json;\nconst b = $('Gumroad Ping').first().json.body ?? {};\nconst errors = [];\nif (String(b.seller_id ?? '') !== cfg.sellerId) errors.push('unknown seller');\nfor (const k of ['sale_id', 'email', 'product_id', 'sale_timestamp']) if (!b[k]) errors.push('missing ' + k);\nconst cents = Number(b.price);\nif (b.price === undefined || b.price === '' || !Number.isInteger(cents) || cents < 0) errors.push('bad price');\nconst when = new Date(b.sale_timestamp ?? NaN);\nif (b.sale_timestamp && Number.isNaN(when.getTime())) errors.push('bad sale_timestamp');\nif (errors.length) return [{ json: { ok: false, errors } }];\nreturn [{ json: { ok: true, record: {\n  performUpsert: { fieldsToMergeOn: ['Sale ID'] }, typecast: true,\n  records: [{ fields: {\n    'Sale ID': String(b.sale_id), 'Email': String(b.email).trim().toLowerCase(),\n    'Product ID': String(b.product_id), 'Product': String(b.product_name ?? ''),\n    'Amount': cents / 100, 'Currency': String(b.currency ?? 'usd').toUpperCase(),\n    'Sold At': when.toISOString(), 'Refunded': String(b.refunded) === 'true' } }] } } }];"
+      }
+    },
+    {
+      "id": "n4",
+      "name": "Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        880,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "n5",
+      "name": "Upsert in Airtable",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        300
+      ],
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ $('Settings').first().json.airtableUrl }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.record) }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000,
+      "onError": "continueErrorOutput",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "airtable-token",
+          "name": "Airtable token"
+        }
+      }
+    },
+    {
+      "id": "n6",
+      "name": "Saved",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1320,
+        300
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"status\": \"saved\" } }}",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    },
+    {
+      "id": "n7",
+      "name": "Not saved",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1540,
+        300
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"status\": \"not saved, please retry\" } }}",
+        "options": {
+          "responseCode": 502
+        }
+      }
+    },
+    {
+      "id": "n8",
+      "name": "Rejected",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1760,
+        300
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"status\": \"rejected\", \"errors\": $json.errors } }}",
+        "options": {
+          "responseCode": 400
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Gumroad Ping": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Validate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate": {
+      "main": [
+        [
+          {
+            "node": "Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Valid?": {
+      "main": [
+        [
+          {
+            "node": "Upsert in Airtable",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Rejected",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert in Airtable": {
+      "main": [
+        [
+          {
+            "node": "Saved",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Not saved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false
+}
